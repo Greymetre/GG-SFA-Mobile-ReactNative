@@ -41,7 +41,6 @@ import AskAiButton from '../../components/atoms/AskAiButton'
 import { isSuperadminUser } from '../../utils/roles'
 import PrimaryShineChip from '../../components/atoms/PrimaryShineChip'
 import { BASE_URL } from '../../api/AxiosClient'
-import { syncAttendanceReminders } from '../../services/attendanceReminders'
 
 interface DropdownItem {
   label: string;
@@ -221,14 +220,10 @@ const Home = () => {
           stopLiveLocationFromPunchStatus();
         }
         setTodayPunchInData(latest);
-        void syncAttendanceReminders(
-          !isToday || !latest?.punchin_date ? 'not_punched_in' : latest?.punchout_date ? 'punched_out' : 'punched_in',
-        );
       } else {
         setIsPunchedIn(false);
         setTodayPunchInData(null);
         stopLiveLocationFromPunchStatus();
-        void syncAttendanceReminders('not_punched_in');
       }
     } catch (err) {
       console.error('Failed to fetch punch-in status:', err);
