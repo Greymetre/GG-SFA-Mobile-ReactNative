@@ -37,6 +37,10 @@ import {
   subscribeToNotificationPresses,
 } from './src/utils/firebaseMessaging';
 import {subscribeToMobileSessionSync, syncMobileSession} from './src/services/mobileSessionSync';
+import {
+  refreshAttendanceReminders,
+  subscribeToAttendanceReminderAuth,
+} from './src/services/attendanceReminders';
 ;
 
 
@@ -73,6 +77,7 @@ const App = () => {
   }, []);
 
   useEffect(() => subscribeToMobileSessionSync(), []);
+  useEffect(() => subscribeToAttendanceReminderAuth(), []);
 
   useEffect(() => {
     if (!loading && navigationRef.isReady() && pendingNotificationNavigationRef.current) {
@@ -88,6 +93,7 @@ const App = () => {
     void runAndroidFirstTimeLiveLocationSetup();
     void initializeLiveLocationTracking();
     syncMobileSession(true);
+    void refreshAttendanceReminders();
   };
 
   const MyTheme = {
