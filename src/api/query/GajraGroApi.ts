@@ -1,7 +1,7 @@
 import axiosClient from '../AxiosClient';
 import { API_ENDPOINT } from '../ApiUrls';
 
-export type GroCategory = 'Platinum' | 'Diamond' | 'Gold' | 'Silver' | 'Bronze';
+export type GroCategory = 'Platinum' | 'Gold' | 'Silver' | 'Bronze';
 
 export type GroMechanic = {
   customer_id: number;

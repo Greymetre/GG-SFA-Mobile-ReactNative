@@ -284,7 +284,7 @@ function SearchSvgIcon(props: any) {
     >
       <Path
         d="M17.5 17.5l-5-5m-10-4.167a5.834 5.834 0 1011.667 0 5.834 5.834 0 00-11.667 0z"
-        stroke="#fff"
+        stroke={props?.color || "#fff"}
         strokeWidth={1.5}
         strokeLinecap="round"
         strokeLinejoin="round"

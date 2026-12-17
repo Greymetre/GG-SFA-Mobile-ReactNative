@@ -5,7 +5,6 @@ import AppText from '../AppText/AppText';
 // Mechanic loyalty categories (Gajra Gro points / scans), best first, with the colours SFA uses for them
 export const MECHANIC_CATEGORY_COLOURS: Record<string, string> = {
   Platinum: '#475569',
-  Diamond: '#2563EB',
   Gold: '#CA8A04',
   Silver: '#8B95A5',
   Bronze: '#C2410C',

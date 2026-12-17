@@ -10,7 +10,6 @@ import { GajraGroReport, GroCategory, GroMechanic, GroTarget, getGajraGroApi } f
 
 const CATEGORY_COLORS: Record<GroCategory, string> = {
   Platinum: '#5B6B82',
-  Diamond: '#1F8FBF',
   Gold: '#C9960C',
   Silver: '#8C939B',
   Bronze: '#B0703C',

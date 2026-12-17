@@ -1,12 +1,13 @@
 import { BASE_URL } from '../../api/AxiosClient';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, BackHandler, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
-import { ArrowDownIcon } from '../../assets/svgs/SvgsFile';
+import { ArrowDownIcon, CrossIcon } from '../../assets/svgs/SvgsFile';
 import AppText from '../../components/AppText/AppText';
 import { styles } from './styles';
 import { rw } from '../../utils/responsive';
+import { searchProducts } from '../../utils/productSearch';
 import MediaImage from '../../components/atoms/MediaImage';
-import { AddCartMiunsIcon, PlaceOrderIcon, PlusIcon } from '../../assets/svgs/HomePageSvgs';
+import { AddCartMiunsIcon, PlaceOrderIcon, PlusIcon, SearchSvgIcon } from '../../assets/svgs/HomePageSvgs';
 import { colors } from '../../utils/Colors';
 import { Dropdown } from 'react-native-element-dropdown';
 import Toast from 'react-native-toast-message';
@@ -36,11 +37,18 @@ interface DropdownItem {
 
 interface ProductItem extends DropdownItem {
     ggNo: string;
+    oeNo?: string; // part_no
+    modelNo?: string;
+    specification?: string;
+    description?: string;
     subcategory_id?: number | string;
     subcategory_name?: string;
     category_id?: number | string;
     category_name?: string;
 }
+
+const MAX_SEARCH_RESULTS = 50;
+
 const ProductCatalogue = ({ navigation, route }: ProductCatalogueProps) => {
     const [segmentList, setSegmentList] = useState<DropdownItem[]>([]);
     const [allProducts, setAllProducts] = useState<ProductItem[]>([]);
@@ -54,6 +62,8 @@ const ProductCatalogue = ({ navigation, route }: ProductCatalogueProps) => {
     const [isEditingQty, setIsEditingQty] = useState(false);
     const [tempQuantity, setTempQuantity] = useState<string>('');
     const [cart, setCart] = useState<CartItem[]>([]);
+    const [searchQuery, setSearchQuery] = useState('');
+    const latestProductId = useRef<number | string | null>(null); // product whose details should be on screen
     const token = store.getState().auth?.token;
 
     // products of the selected category (all products when no category is picked)
@@ -72,15 +82,30 @@ const ProductCatalogue = ({ navigation, route }: ProductCatalogueProps) => {
         [productList]
     );
 
+    // searches all products, whatever category is selected
+    const searchResults = useMemo(
+        () => searchProducts(allProducts, searchQuery),
+        [allProducts, searchQuery]
+    );
+
+    // fills Category, GG No and Product Name together
     const selectProduct = (item: ProductItem) => {
+        latestProductId.current = item.value;
+        setSearchQuery('');
         setSelectedProduct(item);
-        if (item.category_id) {
-            setSelectedSegmentId(item.category_id);
-        }
+        setSelectedSegmentId(item.category_id || null);
+        setProductDetails(null); // never keep the previous product's price
         fetchProductDetails(item.value);
     };
 
+    const clearProduct = () => {
+        latestProductId.current = null;
+        setSelectedProduct(null);
+        setProductDetails(null);
+    };
+
     const resetPageState = useCallback(() => {
+        setSearchQuery('');
         setSelectedSegmentId(null);
         setSelectedProduct(null);
         setQuantity(1);
@@ -201,6 +226,10 @@ const ProductCatalogue = ({ navigation, route }: ProductCatalogueProps) => {
                 label: item.product_name,
                 value: item.id,
                 ggNo: item.product_no || item.product_code || '',
+                oeNo: item.part_no || '',
+                modelNo: item.model_no || '',
+                specification: item.specification || '',
+                description: item.description || '',
                 subcategory_id: item.subcategory_id,
                 subcategory_name: item.subcategory_name,
                 category_id: item.category_id,
@@ -233,6 +262,8 @@ const ProductCatalogue = ({ navigation, route }: ProductCatalogueProps) => {
 
             const json = await res.json();
 
+            // ignore a late response when another product was picked meanwhile
+            if (latestProductId.current !== productId) return;
             setProductDetails(json?.data || null);
         } catch (error) {
             console.log('Product details error', error);
@@ -249,9 +280,9 @@ const ProductCatalogue = ({ navigation, route }: ProductCatalogueProps) => {
             });
             return;
         }
-        setSelectedProduct(null);
+        clearProduct();
+        setSearchQuery('');
         setSelectedSegmentId(null)
-        setProductDetails(null)
         setQuantity(1);
         setIsEditingQty(false);
         setTempQuantity('');
@@ -343,7 +374,69 @@ const ProductCatalogue = ({ navigation, route }: ProductCatalogueProps) => {
 
             >
                 {/* <ScrollView style={[styles.container, { paddingHorizontal: rw(18) }]} keyboardDismissMode='on-drag' showsVerticalScrollIndicator={false}> */}
-                <View style={[styles.row, { gap: 10, marginTop: 12, marginBottom: 10 }]}>
+                <View style={{ gap: 6, marginTop: 12, marginBottom: 10 }}>
+                    <AppText size={14} color='black' family='InterBold' opacity={0.8}>Search Product</AppText>
+                    <View style={[styles.selectUser, searchStyles.inputRow]}>
+                        <SearchSvgIcon color='#718096' />
+                        <TextInput
+                            style={searchStyles.input}
+                            value={searchQuery}
+                            onChangeText={setSearchQuery}
+                            placeholder="Name, OE No, Part No, GG No, Specification..."
+                            placeholderTextColor='#718096'
+                            autoCorrect={false}
+                            autoCapitalize='none'
+                            returnKeyType='search'
+                        />
+                        {!!searchQuery && (
+                            <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={10} accessibilityLabel='Clear search'>
+                                <CrossIcon size={20} color='#718096' />
+                            </TouchableOpacity>
+                        )}
+                    </View>
+
+                    {!!searchQuery.trim() && (
+                        <View style={searchStyles.results}>
+                            {searchResults.length === 0 ? (
+                                <AppText size={13} color='#718096' family='InterMedium' align='center' style={{ padding: 14 }}>
+                                    {loadingProducts ? 'Loading products...' : 'No products found'}
+                                </AppText>
+                            ) : (
+                                <ScrollView nestedScrollEnabled keyboardShouldPersistTaps='handled'>
+                                    {searchResults.slice(0, MAX_SEARCH_RESULTS).map((item) => (
+                                        <TouchableOpacity
+                                            key={item.value}
+                                            style={searchStyles.resultItem}
+                                            onPress={() => {
+                                                Keyboard.dismiss();
+                                                selectProduct(item);
+                                            }}
+                                        >
+                                            <AppText size={14} color='black' family='InterSemiBold' numLines={2}>
+                                                {item.label}
+                                            </AppText>
+                                            <AppText size={12} color='#718096' family='InterMedium' numLines={1}>
+                                                {`GG No: ${item.ggNo || '-'}   |   OE No: ${item.oeNo || '-'}`}
+                                            </AppText>
+                                            {!!(item.specification || item.description) && (
+                                                <AppText size={12} color='#718096' family='InterRegular' numLines={1}>
+                                                    {item.specification || item.description}
+                                                </AppText>
+                                            )}
+                                        </TouchableOpacity>
+                                    ))}
+                                    {searchResults.length > MAX_SEARCH_RESULTS && (
+                                        <AppText size={12} color='#718096' family='InterMedium' align='center' style={{ padding: 10 }}>
+                                            {`Showing ${MAX_SEARCH_RESULTS} of ${searchResults.length}. Type more to narrow down.`}
+                                        </AppText>
+                                    )}
+                                </ScrollView>
+                            )}
+                        </View>
+                    )}
+                </View>
+
+                <View style={[styles.row, { gap: 10, marginBottom: 10 }]}>
                     <View style={{ flex: 1, gap: 6 }}>
                         <AppText size={14} color='black' family='InterBold' opacity={0.8}>Category</AppText>
 
@@ -351,6 +444,7 @@ const ProductCatalogue = ({ navigation, route }: ProductCatalogueProps) => {
                             style={styles.selectUser}
                             placeholderStyle={{ color: '#718096', fontSize: 14 }}
                             selectedTextStyle={{ color: colors.black, fontSize: 14 }}
+                            selectedTextProps={{ numberOfLines: 1 }}
                             inputSearchStyle={{ height: 40, fontSize: 14 }}
                             data={segmentList}
 
@@ -359,26 +453,23 @@ const ProductCatalogue = ({ navigation, route }: ProductCatalogueProps) => {
                             labelField="label"
                             valueField="value"
                             placeholder="Select category"
-                            searchPlaceholder="Search category..."
+                            searchPlaceholder="Search..."
                             value={selectedSegmentId}
                             onChange={(item) => {
                                 setSelectedSegmentId(item.value);
-                                setSelectedProduct(null);
-                                setProductDetails(null);
+                                clearProduct();
                             }}
                             renderRightIcon={() => <ArrowDownIcon />}
                         />
-
-
                     </View>
-                </View>
-                <View style={[styles.row, { gap: 10, marginBottom: 10 }]}>
+
                     <View style={{ flex: 1, gap: 6 }}>
                         <AppText size={14} color='black' family='InterBold' opacity={0.8}>GG No</AppText>
                         <Dropdown
                             style={styles.selectUser}
                             placeholderStyle={{ color: '#718096', fontSize: 14 }}
                             selectedTextStyle={{ color: colors.black, fontSize: 14 }}
+                            selectedTextProps={{ numberOfLines: 1 }}
                             inputSearchStyle={{ height: 40, fontSize: 14 }}
                             data={ggList}
                             search
@@ -386,7 +477,7 @@ const ProductCatalogue = ({ navigation, route }: ProductCatalogueProps) => {
                             labelField="label"
                             valueField="value"
                             placeholder={loadingProducts ? 'Loading...' : 'Select GG No'}
-                            searchPlaceholder="Search GG No..."
+                            searchPlaceholder="Search..."
                             value={selectedProduct?.value ?? null}
                             onChange={(item) => {
                                 const product = allProducts.find((p) => p.value === item.value);
@@ -394,8 +485,6 @@ const ProductCatalogue = ({ navigation, route }: ProductCatalogueProps) => {
                             }}
                             renderRightIcon={() => <ArrowDownIcon />}
                         />
-
-
                     </View>
                 </View>
 
@@ -466,7 +555,7 @@ const ProductCatalogue = ({ navigation, route }: ProductCatalogueProps) => {
                                 {[
                                     { label: 'Subcategory', value: productDetails?.subcategory_name },
                                     { label: 'Brand', value: productDetails?.brand_name || productDetails?.brand?.name || productDetails?.brand },
-                                    { label: 'OE Number', value: productDetails?.oe_number || productDetails?.oe_no },
+                                    { label: 'OE Number', value: productDetails?.part_no },
                                     { label: 'Specification', value: productDetails?.specification || productDetails?.specifications },
                                 ].map((field) => (
                                     <View key={field.label} style={detailStyles.gridCell}>
@@ -558,6 +647,36 @@ const ProductCatalogue = ({ navigation, route }: ProductCatalogueProps) => {
     );
 }
 
+
+const searchStyles = StyleSheet.create({
+    inputRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+    },
+    input: {
+        flex: 1,
+        height: '100%',
+        padding: 0,
+        fontSize: 14,
+        color: colors.black,
+    },
+    results: {
+        maxHeight: 300,
+        backgroundColor: colors.white,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: 'rgba(203, 213, 224, 1)',
+        overflow: 'hidden',
+    },
+    resultItem: {
+        paddingHorizontal: 14,
+        paddingVertical: 10,
+        gap: 3,
+        borderBottomWidth: 1,
+        borderBottomColor: '#EDF0F4',
+    },
+});
 
 const detailStyles = StyleSheet.create({
     card: {

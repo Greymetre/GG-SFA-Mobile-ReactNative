@@ -17,7 +17,7 @@ const METRICS: { key: Metric; label: string; title: string }[] = [
 ];
 
 // Bronze is left out, as on the CRM dashboard
-const MOVE_TIERS: GroCategory[] = ['Platinum', 'Diamond', 'Gold', 'Silver'];
+const MOVE_TIERS: GroCategory[] = ['Platinum', 'Gold', 'Silver'];
 
 const INK = '#202432';
 const MUTED = '#9094A3';
@@ -324,7 +324,7 @@ const MovementCard = ({ movement }: { movement: GroMovementMonth[] }) => {
   const sum = (m: GroMovementMonth) => MOVE_TIERS.reduce((t, k) => t + (m.counts[k] || 0), 0);
   const sel = movement[Math.min(selected, n - 1)];
 
-  // biggest climb since the first month, last month's movers and the four tiers together
+  // biggest climb since the first month, last month's movers and all the tiers together
   const pct = (a: number, b: number) => (a ? ((b - a) * 100) / a : null);
   const lines: string[] = [];
   let top: { tier: GroCategory; g: number } | null = null;

@@ -57,7 +57,7 @@ export const useMutateCustomerTypeListApi = () => {
                 params.for_user_id = for_user_id;
             }
 
-            // Mechanics: Platinum / Diamond / Gold / Silver / Bronze / Not classified
+            // Mechanics: Platinum / Gold / Silver / Bronze / Not classified
             if (mechanic_category) {
                 params.mechanic_category = mechanic_category;
             }

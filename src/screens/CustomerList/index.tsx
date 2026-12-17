@@ -562,7 +562,7 @@ const CustomerList = ({ route }: any) => {
               style={{ flexGrow: 0, flexShrink: 0, height: 44, marginHorizontal: -rw(18), marginBottom: 10 }}
               contentContainerStyle={{ paddingHorizontal: rw(18), gap: 8, alignItems: 'center' }}
             >
-              {['All', 'Platinum', 'Diamond', 'Gold', 'Silver', 'Bronze', 'Not classified'].map(name => {
+              {['All', 'Platinum', 'Gold', 'Silver', 'Bronze', 'Not classified'].map(name => {
                 const selected = mechanicCategory === name;
                 const color = name === 'All' ? '#2B2B2B' : mechanicCategoryColour(name === 'Not classified' ? null : name);
                 return (
